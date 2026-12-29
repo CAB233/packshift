@@ -11,7 +11,6 @@ import {
   type FfmpegLoadState,
   type FfmpegMode,
   type PresetId,
-  type PreviewBg,
   type StickerFormat,
   type StickerItem,
   type StickerSource,
@@ -37,8 +36,6 @@ export interface StickerStudioState {
   convertConfig: ConvertConfig;
   applyPreset: (preset: PresetId) => void;
   updateConvertConfig: (patch: Partial<ConvertConfig>) => void;
-  previewBg: PreviewBg;
-  setPreviewBg: (bg: PreviewBg) => void;
   isFetchingPack: boolean;
   fetchTelegramPack: (input: string) => Promise<boolean>;
   addLocalFiles: (files: FileList | File[]) => void;
@@ -206,7 +203,6 @@ export function useStickerStudio(): StickerStudioState {
   const [convertConfig, setConvertConfig] = useState<ConvertConfig>(() =>
     buildConfigFromPreset('original'),
   );
-  const [previewBg, setPreviewBg] = useState<PreviewBg>('checker');
 
   const [isFetchingPack, setIsFetchingPack] = useState(false);
   const [ffmpegState, setFfmpegState] = useState<FfmpegLoadState>('idle');
@@ -1125,8 +1121,6 @@ export function useStickerStudio(): StickerStudioState {
     convertConfig,
     applyPreset,
     updateConvertConfig,
-    previewBg,
-    setPreviewBg,
     isFetchingPack,
     fetchTelegramPack,
     addLocalFiles,

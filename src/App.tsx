@@ -104,8 +104,6 @@ function StickerStudioShell() {
             selectedCount={studio.selectedStickers.length}
             hasToken={hasToken}
             isFetchingPack={studio.isFetchingPack}
-            previewBg={studio.previewBg}
-            onSetPreviewBg={studio.setPreviewBg}
             onFetchPack={studio.fetchTelegramPack}
             onAddLocalFiles={studio.addLocalFiles}
             onRemoveSource={studio.removeSource}
@@ -127,7 +125,6 @@ function StickerStudioShell() {
           <ExportTab
             selectedStickers={studio.selectedStickers}
             convertConfig={studio.convertConfig}
-            previewBg={studio.previewBg}
             ffmpegState={studio.ffmpegState}
             ffmpegMode={studio.ffmpegMode}
             isConverting={studio.isConverting}
@@ -159,7 +156,6 @@ function StickerStudioShell() {
 
       <StickerPreviewDialog
         sticker={previewSticker}
-        previewBg={studio.previewBg}
         onClose={() => setPreviewStickerId(null)}
         onDownload={(id, kind) => {
           void studio.downloadSingle(id, kind);

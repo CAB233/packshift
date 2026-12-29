@@ -8,8 +8,6 @@ export type PresetId = 'original' | 'wechat' | 'qq' | 'custom';
 
 export type TargetFormat = 'gif' | 'png' | 'webp';
 
-export type PreviewBg = 'checker' | 'light' | 'dark';
-
 export type StickerStatus = 'idle' | 'loading' | 'converting' | 'done' | 'error';
 
 export type FfmpegLoadState = 'idle' | 'loading' | 'ready' | 'error';

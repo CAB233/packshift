@@ -3,28 +3,24 @@ import {
   CheckSquareIcon,
   DownloadIcon,
   FileDownIcon,
-  Grid2x2Icon,
-  MoonIcon,
   SparklesIcon,
   SquareIcon,
-  SunIcon,
   Trash2Icon,
   XIcon,
   ZoomInIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ImportPanel } from '@/components/studio/import-panel';
-import { StickerMedia, getPreviewBgClass } from '@/components/studio/sticker-media';
+import { StickerMedia } from '@/components/studio/sticker-media';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { DownloadKind } from '@/hooks/use-sticker-studio';
 import { cn } from '@/lib/utils';
-import { formatBytes, type PreviewBg, type StickerItem, type StickerSource } from '@/types/sticker';
+import { formatBytes, type StickerItem, type StickerSource } from '@/types/sticker';
 
 export interface MaterialsTabProps {
   sources: StickerSource[];
@@ -33,8 +29,6 @@ export interface MaterialsTabProps {
   selectedCount: number;
   hasToken: boolean;
   isFetchingPack: boolean;
-  previewBg: PreviewBg;
-  onSetPreviewBg: (bg: PreviewBg) => void;
   onFetchPack: (input: string) => Promise<boolean>;
   onAddLocalFiles: (files: FileList | File[]) => void;
   onRemoveSource: (sourceId: string) => void;
@@ -49,12 +43,6 @@ export interface MaterialsTabProps {
   onGoExport: () => void;
 }
 
-const PREVIEW_BG_ITEMS: { value: PreviewBg; label: string; icon: typeof Grid2x2Icon }[] = [
-  { value: 'checker', label: '棋盘格', icon: Grid2x2Icon },
-  { value: 'light', label: '浅底', icon: SunIcon },
-  { value: 'dark', label: '深底', icon: MoonIcon },
-];
-
 export function MaterialsTab({
   sources,
   stickers,
@@ -62,8 +50,6 @@ export function MaterialsTab({
   selectedCount,
   hasToken,
   isFetchingPack,
-  previewBg,
-  onSetPreviewBg,
   onFetchPack,
   onAddLocalFiles,
   onRemoveSource,
@@ -199,32 +185,6 @@ export function MaterialsTab({
               )}
               {allVisibleSelected ? '取消' : '全选'}
             </Button>
-
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              value={previewBg}
-              onValueChange={(next) => {
-                if (next === 'checker' || next === 'light' || next === 'dark') {
-                  onSetPreviewBg(next);
-                }
-              }}
-            >
-              {PREVIEW_BG_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Tooltip key={item.value}>
-                    <TooltipTrigger asChild>
-                      <ToggleGroupItem value={item.value} aria-label={item.label}>
-                        <Icon />
-                      </ToggleGroupItem>
-                    </TooltipTrigger>
-                    <TooltipContent>{item.label}</TooltipContent>
-                  </Tooltip>
-                );
-              })}
-            </ToggleGroup>
           </div>
         </div>
       )}
@@ -265,12 +225,7 @@ export function MaterialsTab({
                 </CardHeader>
 
                 <CardContent className="p-0">
-                  <div
-                    className={cn(
-                      'relative flex aspect-square items-center justify-center overflow-hidden border-y p-3',
-                      getPreviewBgClass(previewBg),
-                    )}
-                  >
+                  <div className="bg-checkerboard relative flex aspect-square items-center justify-center overflow-hidden border-y p-3">
                     <button
                       type="button"
                       onClick={() => onToggleSelect(sticker.id)}

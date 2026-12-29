@@ -2,19 +2,7 @@ import { AlertCircleIcon, SparklesIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import type { PreviewBg, StickerItem } from '@/types/sticker';
-
-export function getPreviewBgClass(previewBg: PreviewBg): string {
-  switch (previewBg) {
-    case 'light':
-      return 'bg-white';
-    case 'dark':
-      return 'bg-zinc-950';
-    case 'checker':
-    default:
-      return 'bg-checkerboard';
-  }
-}
+import type { StickerItem } from '@/types/sticker';
 
 export interface StickerMediaProps {
   sticker: StickerItem;

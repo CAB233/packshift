@@ -1,6 +1,6 @@
 import { DownloadIcon, FileDownIcon } from 'lucide-react';
 import { useState } from 'react';
-import { StickerMedia, getPreviewBgClass } from '@/components/studio/sticker-media';
+import { StickerMedia } from '@/components/studio/sticker-media';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,22 +13,15 @@ import {
 } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { DownloadKind } from '@/hooks/use-sticker-studio';
-import { cn } from '@/lib/utils';
-import { formatBytes, type PreviewBg, type StickerItem } from '@/types/sticker';
+import { formatBytes, type StickerItem } from '@/types/sticker';
 
 export interface StickerPreviewDialogProps {
   sticker: StickerItem | null;
-  previewBg: PreviewBg;
   onClose: () => void;
   onDownload: (id: string, kind?: DownloadKind) => void;
 }
 
-export function StickerPreviewDialog({
-  sticker,
-  previewBg,
-  onClose,
-  onDownload,
-}: StickerPreviewDialogProps) {
+export function StickerPreviewDialog({ sticker, onClose, onDownload }: StickerPreviewDialogProps) {
   const [overrideMode, setOverrideMode] = useState<{
     stickerId: string;
     mode: 'original' | 'output';
@@ -55,12 +48,7 @@ export function StickerPreviewDialog({
         </DialogHeader>
         {sticker && (
           <div className="flex flex-col gap-4">
-            <div
-              className={cn(
-                'mx-auto flex aspect-square w-full max-w-72 items-center justify-center overflow-hidden rounded-lg border p-4',
-                getPreviewBgClass(previewBg),
-              )}
-            >
+            <div className="bg-checkerboard mx-auto flex aspect-square w-full max-w-72 items-center justify-center overflow-hidden rounded-lg border p-4">
               <StickerMedia sticker={sticker} preferOutput={preferOutput} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">

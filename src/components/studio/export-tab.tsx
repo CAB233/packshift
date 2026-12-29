@@ -9,7 +9,7 @@ import {
   SparklesIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { StickerMedia, getPreviewBgClass } from '@/components/studio/sticker-media';
+import { StickerMedia } from '@/components/studio/sticker-media';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,7 +40,6 @@ import {
   type FfmpegLoadState,
   type FfmpegMode,
   type PresetId,
-  type PreviewBg,
   type StickerItem,
   type TargetFormat,
 } from '@/types/sticker';
@@ -50,7 +49,6 @@ const PRESET_ORDER: PresetId[] = ['original', 'wechat', 'qq', 'custom'];
 export interface ExportTabProps {
   selectedStickers: StickerItem[];
   convertConfig: ConvertConfig;
-  previewBg: PreviewBg;
   ffmpegState: FfmpegLoadState;
   ffmpegMode: FfmpegMode;
   isConverting: boolean;
@@ -68,7 +66,6 @@ export interface ExportTabProps {
 export function ExportTab({
   selectedStickers,
   convertConfig,
-  previewBg,
   ffmpegState,
   ffmpegMode,
   isConverting,
@@ -384,10 +381,7 @@ export function ExportTab({
                     type="button"
                     onClick={() => onZoomSticker(sticker.id)}
                     aria-label={`预览 ${sticker.name}`}
-                    className={cn(
-                      'flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      getPreviewBgClass(previewBg),
-                    )}
+                    className="bg-checkerboard flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <StickerMedia sticker={sticker} preferOutput={isConvertMode} compact />
                   </button>
