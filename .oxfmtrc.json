@@ -6,6 +6,7 @@
   "tabWidth": 2,
   "ignorePatterns": [
     ".agents/**",
+    ".cloudflare/**",
     "dist/**",
     "node_modules/**",
     "skills-lock.json",

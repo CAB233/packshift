@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react"],
-  "ignorePatterns": [".agents", "dist", "node_modules", ".wrangler"],
+  "ignorePatterns": [".agents", ".cloudflare", "dist", "node_modules"],
   "rules": {
     "no-unused-vars": "warn"
   }
