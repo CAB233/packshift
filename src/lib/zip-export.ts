@@ -1,5 +1,3 @@
-import JSZip from 'jszip';
-
 const INVALID_FILENAME_CHARS_RE = /[<>:"/\\|?*]/g;
 
 function sanitizeFilename(name: string): string {
@@ -66,6 +64,7 @@ export async function exportStickersZip(
   items: Array<{ filename: string; blob: Blob }>,
   zipFilename: string,
 ): Promise<number> {
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const usedLowerNames = new Set<string>();
 
