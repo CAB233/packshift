@@ -17,7 +17,7 @@ import {
   type TokenConfig,
 } from '@/types/sticker';
 
-const TOKEN_STORAGE_KEY = 'sticker_convert_tg_token';
+const TOKEN_STORAGE_KEY = 'packshift_tg_token';
 const FETCH_CONCURRENCY = 4;
 
 export type DownloadKind = 'auto' | 'converted' | 'original';

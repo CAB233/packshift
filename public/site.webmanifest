@@ -1,6 +1,6 @@
 {
-  "name": "贴纸工坊",
-  "short_name": "贴纸工坊",
+  "name": "PackShift",
+  "short_name": "PackShift",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

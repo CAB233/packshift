@@ -2,7 +2,7 @@ import { bindings, defineConfig } from 'cf/config';
 
 export default defineConfig({
   worker: {
-    name: 'sticker-convert',
+    name: 'packshift',
     compatibilityDate: '2026-12-29',
     entrypoint: 'worker/index.ts',
     assets: {

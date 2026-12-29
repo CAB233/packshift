@@ -53,7 +53,7 @@ function StickerStudioShell() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <SparklesIcon className="size-4 text-primary" />
-            <h1 className="text-sm font-semibold tracking-tight">贴纸工坊</h1>
+            <h1 className="text-sm font-semibold tracking-tight">PackShift</h1>
           </div>
 
           <TabsList>

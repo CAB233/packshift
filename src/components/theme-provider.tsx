@@ -9,7 +9,7 @@ interface ThemeContextValue {
   setTheme: (theme: Theme) => void;
 }
 
-const STORAGE_KEY = 'sticker-convert-theme';
+const STORAGE_KEY = 'packshift-theme';
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 

@@ -1,4 +1,4 @@
-# 贴纸工坊（sticker-convert）
+# PackShift
 
 Telegram 贴纸包下载与转换工具，基于浏览器端 `ffmpeg.wasm` 。
 
