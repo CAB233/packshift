@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: oklch(0.99 0.002 247.8);
+  --foreground: oklch(0.16 0.015 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.015 264);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.015 264);
+  --primary: oklch(0.24 0.02 264);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.006 264);
+  --secondary-foreground: oklch(0.24 0.02 264);
+  --muted: oklch(0.955 0.006 264);
+  --muted-foreground: oklch(0.5 0.015 264);
+  --accent: oklch(0.945 0.01 264);
+  --accent-foreground: oklch(0.2 0.02 264);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.9 0.008 264);
+  --input: oklch(0.9 0.008 264);
+  --ring: oklch(0.55 0.03 264);
+  --radius: 0.625rem;
+  --checker-a: oklch(0.955 0.004 264);
+  --checker-b: oklch(0.89 0.006 264);
+}
+
+.dark {
+  --background: oklch(0.145 0.012 264);
+  --foreground: oklch(0.96 0.006 264);
+  --card: oklch(0.185 0.014 264);
+  --card-foreground: oklch(0.96 0.006 264);
+  --popover: oklch(0.185 0.014 264);
+  --popover-foreground: oklch(0.96 0.006 264);
+  --primary: oklch(0.94 0.008 264);
+  --primary-foreground: oklch(0.18 0.015 264);
+  --secondary: oklch(0.24 0.016 264);
+  --secondary-foreground: oklch(0.96 0.006 264);
+  --muted: oklch(0.24 0.016 264);
+  --muted-foreground: oklch(0.68 0.015 264);
+  --accent: oklch(0.26 0.018 264);
+  --accent-foreground: oklch(0.96 0.006 264);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.29 0.016 264);
+  --input: oklch(0.29 0.016 264);
+  --ring: oklch(0.62 0.025 264);
+  --checker-a: oklch(0.22 0.012 264);
+  --checker-b: oklch(0.28 0.014 264);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans:
+    'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+.bg-checkerboard {
+  background-color: var(--checker-a);
+  background-image:
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker-b) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
