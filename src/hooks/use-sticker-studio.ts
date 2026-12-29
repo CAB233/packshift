@@ -32,8 +32,7 @@ export interface StickerStudioState {
   needsTokenOnboarding: boolean;
   dismissTokenOnboarding: () => void;
   setToken: (token: string) => void;
-  setRememberToken: (remember: boolean) => void;
-  saveTokenConfig: (token: string, remember: boolean) => void;
+  saveTokenConfig: (token: string) => void;
   clearToken: () => void;
   convertConfig: ConvertConfig;
   applyPreset: (preset: PresetId) => void;
@@ -199,7 +198,6 @@ export function useStickerStudio(): StickerStudioState {
 
   const [tokenConfig, setTokenConfig] = useState<TokenConfig>(() => ({
     token: initialToken,
-    rememberToken: true,
   }));
   const [needsTokenOnboarding, setNeedsTokenOnboarding] = useState<boolean>(
     () => initialToken.length === 0,
@@ -325,36 +323,18 @@ export function useStickerStudio(): StickerStudioState {
   }, []);
 
   const setToken = useCallback((token: string) => {
-    setTokenConfig((prev) => {
-      const next = { ...prev, token };
-      if (prev.rememberToken) {
-        writeStoredToken(token);
-      }
-      return next;
-    });
-  }, []);
-
-  const setRememberToken = useCallback((remember: boolean) => {
-    setTokenConfig((prev) => {
-      if (remember) {
-        writeStoredToken(prev.token);
-      } else {
-        removeStoredToken();
-      }
-      return { ...prev, rememberToken: remember };
-    });
-  }, []);
-
-  const saveTokenConfig = useCallback((token: string, remember: boolean) => {
-    const trimmed = token.trim();
-    const nextConfig: TokenConfig = { token: trimmed, rememberToken: remember };
+    const nextConfig: TokenConfig = { token };
     tokenConfigRef.current = nextConfig;
     setTokenConfig(nextConfig);
-    if (remember && trimmed) {
-      writeStoredToken(trimmed);
-    } else {
-      removeStoredToken();
-    }
+    writeStoredToken(token);
+  }, []);
+
+  const saveTokenConfig = useCallback((token: string) => {
+    const trimmed = token.trim();
+    const nextConfig: TokenConfig = { token: trimmed };
+    tokenConfigRef.current = nextConfig;
+    setTokenConfig(nextConfig);
+    writeStoredToken(trimmed);
     setNeedsTokenOnboarding(false);
     if (trimmed) {
       toast.success('Token 已保存');
@@ -363,8 +343,9 @@ export function useStickerStudio(): StickerStudioState {
 
   const clearToken = useCallback(() => {
     removeStoredToken();
-    tokenConfigRef.current = { ...tokenConfigRef.current, token: '' };
-    setTokenConfig((prev) => ({ ...prev, token: '' }));
+    const nextConfig: TokenConfig = { token: '' };
+    tokenConfigRef.current = nextConfig;
+    setTokenConfig(nextConfig);
     toast.info('已清除 Token');
   }, []);
 
@@ -1139,7 +1120,6 @@ export function useStickerStudio(): StickerStudioState {
     needsTokenOnboarding,
     dismissTokenOnboarding,
     setToken,
-    setRememberToken,
     saveTokenConfig,
     clearToken,
     convertConfig,

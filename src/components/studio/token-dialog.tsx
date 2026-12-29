@@ -16,14 +16,13 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group';
-import { Switch } from '@/components/ui/switch';
 import type { TokenConfig } from '@/types/sticker';
 
 export interface TokenDialogProps {
   open: boolean;
   tokenConfig: TokenConfig;
   onOpenChange: (open: boolean) => void;
-  onSave: (token: string, remember: boolean) => void;
+  onSave: (token: string) => void;
   onClear: () => void;
   onSkip: () => void;
 }
@@ -31,7 +30,7 @@ export interface TokenDialogProps {
 interface TokenDialogFormProps {
   tokenConfig: TokenConfig;
   onOpenChange: (open: boolean) => void;
-  onSave: (token: string, remember: boolean) => void;
+  onSave: (token: string) => void;
   onClear: () => void;
   onSkip: () => void;
 }
@@ -44,15 +43,13 @@ function TokenDialogForm({
   onSkip,
 }: TokenDialogFormProps) {
   const tokenInputId = useId();
-  const rememberId = useId();
 
   const [draftToken, setDraftToken] = useState(tokenConfig.token);
-  const [draftRemember, setDraftRemember] = useState(tokenConfig.rememberToken);
   const [showToken, setShowToken] = useState(false);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSave(draftToken.trim(), draftRemember);
+    onSave(draftToken.trim());
     onOpenChange(false);
   };
 
@@ -93,10 +90,6 @@ function TokenDialogForm({
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
-        </Field>
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor={rememberId}>本地保存</FieldLabel>
-          <Switch id={rememberId} checked={draftRemember} onCheckedChange={setDraftRemember} />
         </Field>
       </FieldGroup>
       <DialogFooter>

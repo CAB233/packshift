@@ -121,7 +121,6 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
 
 export interface TokenConfig {
   token: string;
-  rememberToken: boolean;
 }
 
 export function formatBytes(bytes: number): string {
