@@ -1,18 +1,18 @@
 import {
-  ArchiveIcon,
   ArrowLeftIcon,
   ChevronDownIcon,
   DownloadIcon,
+  FileDownIcon,
   PackageOpenIcon,
-  PlayIcon,
   RefreshCwIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { StickerMedia, getPreviewBgClass } from '@/components/studio/sticker-media';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -31,11 +31,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { DownloadKind } from '@/hooks/use-sticker-studio';
 import { cn } from '@/lib/utils';
 import {
+  PRESET_SPECS,
   formatBytes,
   type ConvertConfig,
-  type ExportMode,
   type FfmpegLoadState,
   type FfmpegMode,
   type PresetId,
@@ -44,6 +45,8 @@ import {
   type TargetFormat,
 } from '@/types/sticker';
 
+const PRESET_ORDER: PresetId[] = ['original', 'wechat', 'qq', 'custom'];
+
 export interface ExportTabProps {
   selectedStickers: StickerItem[];
   convertConfig: ConvertConfig;
@@ -51,13 +54,13 @@ export interface ExportTabProps {
   ffmpegState: FfmpegLoadState;
   ffmpegMode: FfmpegMode;
   isConverting: boolean;
-  isExportingZip: boolean;
+  isDownloading: boolean;
   onApplyPreset: (preset: PresetId) => void;
   onUpdateConfig: (patch: Partial<ConvertConfig>) => void;
-  onConvertSelected: () => void;
   onConvertSingle: (id: string) => void;
-  onDownloadSingle: (id: string) => void;
-  onExportZip: () => void;
+  onDownloadSingle: (id: string, kind?: DownloadKind) => void;
+  onDownloadConverted: () => Promise<void>;
+  onDownloadOriginal: () => Promise<void>;
   onZoomSticker: (id: string) => void;
   onGoSelect: () => void;
 }
@@ -69,13 +72,13 @@ export function ExportTab({
   ffmpegState,
   ffmpegMode,
   isConverting,
-  isExportingZip,
+  isDownloading,
   onApplyPreset,
   onUpdateConfig,
-  onConvertSelected,
   onConvertSingle,
   onDownloadSingle,
-  onExportZip,
+  onDownloadConverted,
+  onDownloadOriginal,
   onZoomSticker,
   onGoSelect,
 }: ExportTabProps) {
@@ -86,6 +89,7 @@ export function ExportTab({
   const alphaId = useId();
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [activeAction, setActiveAction] = useState<'converted' | 'original' | null>(null);
 
   if (selectedStickers.length === 0) {
     return (
@@ -106,50 +110,82 @@ export function ExportTab({
     );
   }
 
-  const isConvertMode = convertConfig.exportMode === 'convert';
+  const isOriginalPreset = convertConfig.preset === 'original';
+  const isConvertMode = !isOriginalPreset;
+  const activePresetSpec = PRESET_SPECS[convertConfig.preset];
+
+  const isRunningConverted = activeAction === 'converted' && (isConverting || isDownloading);
+  const isRunningOriginal = activeAction === 'original' && isDownloading;
+
+  const handleDownloadConverted = async () => {
+    setActiveAction('converted');
+    try {
+      await onDownloadConverted();
+    } finally {
+      setActiveAction(null);
+    }
+  };
+
+  const handleDownloadOriginal = async () => {
+    setActiveAction('original');
+    try {
+      await onDownloadOriginal();
+    } finally {
+      setActiveAction(null);
+    }
+  };
+
+  const convertDownloadButton = (
+    <Button
+      variant={isOriginalPreset ? 'outline' : 'default'}
+      size="sm"
+      onClick={() => {
+        void handleDownloadConverted();
+      }}
+      disabled={isOriginalPreset || isConverting || isDownloading}
+    >
+      {isRunningConverted ? (
+        <Spinner data-icon="inline-start" />
+      ) : (
+        <SparklesIcon data-icon="inline-start" />
+      )}
+      转换后下载
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="gap-4 py-4">
-        <CardHeader className="items-center px-5">
-          <CardTitle className="text-sm">配置</CardTitle>
-          <CardAction>
+      <Card className="gap-3 py-4">
+        <CardHeader className="px-5">
+          <CardTitle className="text-sm">预设</CardTitle>
+        </CardHeader>
+
+        <CardContent className="flex flex-col gap-3 px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <ToggleGroup
               type="single"
               variant="outline"
               size="sm"
-              value={convertConfig.exportMode}
+              value={convertConfig.preset}
               onValueChange={(next) => {
-                if (next === 'convert' || next === 'original') {
-                  onUpdateConfig({ exportMode: next as ExportMode });
+                if (
+                  next === 'original' ||
+                  next === 'wechat' ||
+                  next === 'qq' ||
+                  next === 'custom'
+                ) {
+                  onApplyPreset(next);
                 }
               }}
             >
-              <ToggleGroupItem value="convert">转换</ToggleGroupItem>
-              <ToggleGroupItem value="original">原样</ToggleGroupItem>
+              {PRESET_ORDER.map((presetId) => (
+                <ToggleGroupItem key={presetId} value={presetId}>
+                  {PRESET_SPECS[presetId].label}
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
-          </CardAction>
-        </CardHeader>
 
-        {isConvertMode && (
-          <CardContent className="flex flex-col gap-3 px-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                value={convertConfig.preset}
-                onValueChange={(next) => {
-                  if (next === 'wechat' || next === 'qq' || next === 'custom') {
-                    onApplyPreset(next);
-                  }
-                }}
-              >
-                <ToggleGroupItem value="wechat">微信 ≤1MB</ToggleGroupItem>
-                <ToggleGroupItem value="qq">QQ ≤2MB</ToggleGroupItem>
-                <ToggleGroupItem value="custom">自定义</ToggleGroupItem>
-              </ToggleGroup>
-
+            {isConvertMode && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-2">
@@ -167,8 +203,12 @@ export function ExportTab({
                 </TooltipTrigger>
                 <TooltipContent>超限时自动降帧缩尺寸</TooltipContent>
               </Tooltip>
-            </div>
+            )}
+          </div>
 
+          <p className="text-xs text-muted-foreground">{activePresetSpec.focus}</p>
+
+          {isConvertMode && (
             <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="sm">
@@ -272,8 +312,8 @@ export function ExportTab({
                 </FieldGroup>
               </CollapsibleContent>
             </Collapsible>
-          </CardContent>
-        )}
+          )}
+        </CardContent>
       </Card>
 
       <Card className="gap-0 overflow-hidden py-0">
@@ -301,28 +341,31 @@ export function ExportTab({
           </div>
 
           <div className="flex items-center gap-2">
-            {isConvertMode && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onConvertSelected}
-                disabled={isConverting || isExportingZip}
-              >
-                {isConverting ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <PlayIcon data-icon="inline-start" />
-                )}
-                转换
-              </Button>
+            {isOriginalPreset ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">{convertDownloadButton}</span>
+                </TooltipTrigger>
+                <TooltipContent>选择微信/QQ/自定义后可用</TooltipContent>
+              </Tooltip>
+            ) : (
+              convertDownloadButton
             )}
-            <Button size="sm" onClick={onExportZip} disabled={isExportingZip || isConverting}>
-              {isExportingZip ? (
+
+            <Button
+              variant={isOriginalPreset ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => {
+                void handleDownloadOriginal();
+              }}
+              disabled={isDownloading}
+            >
+              {isRunningOriginal ? (
                 <Spinner data-icon="inline-start" />
               ) : (
-                <ArchiveIcon data-icon="inline-start" />
+                <DownloadIcon data-icon="inline-start" />
               )}
-              打包 ZIP
+              直接下载
             </Button>
           </div>
         </CardHeader>
@@ -331,6 +374,7 @@ export function ExportTab({
           <div className="max-h-[28rem] divide-y divide-border overflow-y-auto">
             {selectedStickers.map((sticker) => {
               const isItemConverting = sticker.status === 'converting';
+              const hasConvertedOutput = Boolean(sticker.outputBlob);
               const displayFormat =
                 isConvertMode && sticker.outputFormat ? sticker.outputFormat : sticker.format;
 
@@ -411,19 +455,36 @@ export function ExportTab({
                       </Tooltip>
                     )}
 
+                    {hasConvertedOutput && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={isItemConverting}
+                            onClick={() => onDownloadSingle(sticker.id, 'converted')}
+                            aria-label="下载转换后"
+                          >
+                            <DownloadIcon />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>下载转换后</TooltipContent>
+                      </Tooltip>
+                    )}
+
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon-sm"
                           disabled={isItemConverting}
-                          onClick={() => onDownloadSingle(sticker.id)}
-                          aria-label="下载"
+                          onClick={() => onDownloadSingle(sticker.id, 'original')}
+                          aria-label="下载原文件"
                         >
-                          <DownloadIcon />
+                          {hasConvertedOutput ? <FileDownIcon /> : <DownloadIcon />}
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>下载</TooltipContent>
+                      <TooltipContent>下载原文件</TooltipContent>
                     </Tooltip>
                   </div>
                 </div>

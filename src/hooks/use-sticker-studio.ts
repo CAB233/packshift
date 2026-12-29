@@ -5,6 +5,7 @@ import { TelegramApiError, fetchTelegramFileBlob, fetchTelegramStickerSet } from
 import { exportStickersZip, triggerBlobDownload } from '@/lib/zip-export';
 import {
   PRESET_SPECS,
+  cleanStickerPackName,
   parseTelegramPackName,
   type ConvertConfig,
   type FfmpegLoadState,
@@ -19,6 +20,8 @@ import {
 
 const TOKEN_STORAGE_KEY = 'sticker_convert_tg_token';
 const FETCH_CONCURRENCY = 4;
+
+export type DownloadKind = 'auto' | 'converted' | 'original';
 
 export interface StickerStudioState {
   sources: StickerSource[];
@@ -49,11 +52,12 @@ export interface StickerStudioState {
   ffmpegState: FfmpegLoadState;
   ffmpegMode: FfmpegMode;
   isConverting: boolean;
+  isDownloading: boolean;
   convertSelected: () => Promise<void>;
   convertSingle: (id: string) => Promise<void>;
-  downloadSingle: (id: string) => Promise<void>;
-  exportZip: () => Promise<void>;
-  isExportingZip: boolean;
+  downloadSingle: (id: string, kind?: DownloadKind) => Promise<void>;
+  downloadConverted: () => Promise<void>;
+  downloadOriginal: () => Promise<void>;
 }
 
 function readStoredToken(): string {
@@ -85,13 +89,10 @@ function removeStoredToken(): void {
   }
 }
 
-function buildConfigFromPreset(
-  preset: PresetId,
-  exportMode: ConvertConfig['exportMode'] = 'convert',
-): ConvertConfig {
+function buildConfigFromPreset(preset: PresetId): ConvertConfig {
   const spec = PRESET_SPECS[preset];
   return {
-    exportMode,
+    exportMode: preset === 'original' ? 'original' : 'convert',
     preset: spec.id,
     autoCompress: spec.autoCompress,
     targetFormat: spec.targetFormat,
@@ -205,7 +206,7 @@ export function useStickerStudio(): StickerStudioState {
   );
 
   const [convertConfig, setConvertConfig] = useState<ConvertConfig>(() =>
-    buildConfigFromPreset('wechat', 'convert'),
+    buildConfigFromPreset('original'),
   );
   const [previewBg, setPreviewBg] = useState<PreviewBg>('checker');
 
@@ -213,7 +214,7 @@ export function useStickerStudio(): StickerStudioState {
   const [ffmpegState, setFfmpegState] = useState<FfmpegLoadState>('idle');
   const [ffmpegMode, setFfmpegMode] = useState<FfmpegMode>(null);
   const [isConverting, setIsConverting] = useState(false);
-  const [isExportingZip, setIsExportingZip] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   // Refs for latest state inside async flows and resource lifecycle management.
   const sourcesRef = useRef(sources);
@@ -222,7 +223,7 @@ export function useStickerStudio(): StickerStudioState {
   const tokenConfigRef = useRef(tokenConfig);
   const convertConfigRef = useRef(convertConfig);
   const isConvertingRef = useRef(isConverting);
-  const isExportingZipRef = useRef(isExportingZip);
+  const isDownloadingRef = useRef(isDownloading);
 
   // Keep refs synchronized with latest state for async callbacks without mutating during render.
   useEffect(() => {
@@ -250,8 +251,8 @@ export function useStickerStudio(): StickerStudioState {
   }, [isConverting]);
 
   useEffect(() => {
-    isExportingZipRef.current = isExportingZip;
-  }, [isExportingZip]);
+    isDownloadingRef.current = isDownloading;
+  }, [isDownloading]);
 
   const objectUrlsRef = useRef<Set<string>>(new Set());
   const activeSourceIdsRef = useRef<Set<string>>(new Set());
@@ -368,11 +369,35 @@ export function useStickerStudio(): StickerStudioState {
   }, []);
 
   const applyPreset = useCallback((preset: PresetId) => {
-    setConvertConfig((prev) => buildConfigFromPreset(preset, prev.exportMode));
+    const next = buildConfigFromPreset(preset);
+    convertConfigRef.current = next;
+    setConvertConfig(next);
   }, []);
 
   const updateConvertConfig = useCallback((patch: Partial<ConvertConfig>) => {
-    setConvertConfig((prev) => ({ ...prev, ...patch }));
+    setConvertConfig((prev) => {
+      const isEditingConvertParam =
+        patch.targetFormat !== undefined ||
+        patch.maxSizePx !== undefined ||
+        patch.fps !== undefined ||
+        patch.alphaThreshold !== undefined ||
+        patch.autoCompress !== undefined ||
+        patch.sizeLimitBytes !== undefined;
+
+      const nextPreset =
+        patch.preset ??
+        (isEditingConvertParam && prev.preset === 'original' ? 'custom' : prev.preset);
+      const nextExportMode =
+        patch.exportMode ??
+        (isEditingConvertParam || nextPreset !== 'original' ? 'convert' : 'original');
+
+      return {
+        ...prev,
+        ...patch,
+        preset: nextPreset,
+        exportMode: nextExportMode,
+      };
+    });
   }, []);
 
   const ensureRawBlob = useCallback(
@@ -460,10 +485,11 @@ export function useStickerStudio(): StickerStudioState {
         activeSourceIdsRef.current.add(sourceId);
         sourceAbortControllersRef.current.set(sourceId, controller);
 
+        const cleanPackName = cleanStickerPackName(pack.name);
         const source: StickerSource = {
           id: sourceId,
           type: 'telegram',
-          title: pack.title || pack.name,
+          title: pack.title || cleanPackName,
           packName: pack.name,
           createdAt: Date.now(),
         };
@@ -474,7 +500,7 @@ export function useStickerStudio(): StickerStudioState {
           return {
             id: `${sourceId}_${index}_${s.fileUniqueId}`,
             sourceId,
-            name: `${pack.name}_${indexLabel}`,
+            name: `${cleanPackName}_${indexLabel}`,
             emoji: s.emoji || '',
             format: s.format,
             isAnimated: s.isAnimated,
@@ -833,7 +859,7 @@ export function useStickerStudio(): StickerStudioState {
   );
 
   const convertSelected = useCallback(async () => {
-    if (isConvertingRef.current || isExportingZipRef.current) {
+    if (isConvertingRef.current || isDownloadingRef.current) {
       return;
     }
 
@@ -879,7 +905,7 @@ export function useStickerStudio(): StickerStudioState {
 
   const convertSingle = useCallback(
     async (id: string) => {
-      if (isConvertingRef.current || isExportingZipRef.current) {
+      if (isConvertingRef.current || isDownloadingRef.current) {
         return;
       }
 
@@ -903,20 +929,41 @@ export function useStickerStudio(): StickerStudioState {
     [convertOneSticker],
   );
 
+  const buildZipFilename = useCallback(
+    (targets: StickerItem[], count: number, modeSuffix: string): string => {
+      const uniqueSourceIds = new Set(targets.map((t) => t.sourceId));
+      let zipBaseName = `stickers_${count}_${modeSuffix}`;
+      if (uniqueSourceIds.size === 1) {
+        const onlySourceId = Array.from(uniqueSourceIds)[0];
+        const source = sourcesRef.current.find((s) => s.id === onlySourceId);
+        if (source) {
+          const cleanName = source.packName ? cleanStickerPackName(source.packName) : source.title;
+          zipBaseName = `${cleanName}_${modeSuffix}`;
+        }
+      }
+      return `${zipBaseName}.zip`;
+    },
+    [],
+  );
+
   const downloadSingle = useCallback(
-    async (id: string) => {
+    async (id: string, kind: DownloadKind = 'auto') => {
       const sticker = stickersRef.current.find((s) => s.id === id);
       if (!sticker) {
         return;
       }
 
       const config = convertConfigRef.current;
-      if (
-        config.exportMode === 'convert' &&
-        sticker.format !== 'tgs' &&
-        sticker.outputBlob &&
-        sticker.outputFormat
-      ) {
+      const shouldUseConverted =
+        kind === 'converted'
+          ? sticker.format !== 'tgs' && Boolean(sticker.outputBlob && sticker.outputFormat)
+          : kind === 'auto'
+            ? config.preset !== 'original' &&
+              sticker.format !== 'tgs' &&
+              Boolean(sticker.outputBlob && sticker.outputFormat)
+            : false;
+
+      if (shouldUseConverted && sticker.outputBlob && sticker.outputFormat) {
         triggerBlobDownload(sticker.outputBlob, `${sticker.name}.${sticker.outputFormat}`);
         toast.success('已开始下载');
         return;
@@ -933,8 +980,8 @@ export function useStickerStudio(): StickerStudioState {
     [ensureRawBlob],
   );
 
-  const exportZip = useCallback(async () => {
-    if (isExportingZipRef.current || isConvertingRef.current) {
+  const downloadConverted = useCallback(async () => {
+    if (isDownloadingRef.current || isConvertingRef.current) {
       return;
     }
 
@@ -945,108 +992,138 @@ export function useStickerStudio(): StickerStudioState {
     }
 
     const config = convertConfigRef.current;
+    if (config.preset === 'original') {
+      toast.info('请先选择转换预设');
+      return;
+    }
+
     const configSig = getConfigSignature(config);
-    isExportingZipRef.current = true;
-    setIsExportingZip(true);
+    isDownloadingRef.current = true;
+    setIsDownloading(true);
 
     try {
+      const freshOutputs = new Map<string, { blob: Blob; format: ConvertConfig['targetFormat'] }>();
+      const needConvert = targets.filter(
+        (s) =>
+          s.format !== 'tgs' &&
+          (!s.outputBlob || convertedConfigSigRef.current.get(s.id) !== configSig),
+      );
+
+      if (needConvert.length > 0) {
+        isConvertingRef.current = true;
+        setIsConverting(true);
+        try {
+          for (const item of needConvert) {
+            const res = await convertOneSticker(item.id, config);
+            if (res.outcome === 'converted') {
+              freshOutputs.set(item.id, { blob: res.blob, format: res.format });
+            }
+          }
+        } finally {
+          isConvertingRef.current = false;
+          setIsConverting(false);
+        }
+      }
+
       const entries: Array<{ filename: string; blob: Blob }> = [];
-
-      if (config.exportMode === 'convert') {
-        const freshOutputs = new Map<
-          string,
-          { blob: Blob; format: ConvertConfig['targetFormat'] }
-        >();
-        const needConvert = targets.filter(
-          (s) =>
-            s.format !== 'tgs' &&
-            (!s.outputBlob || convertedConfigSigRef.current.get(s.id) !== configSig),
-        );
-
-        if (needConvert.length > 0) {
-          isConvertingRef.current = true;
-          setIsConverting(true);
-          try {
-            for (const item of needConvert) {
-              const res = await convertOneSticker(item.id, config);
-              if (res.outcome === 'converted') {
-                freshOutputs.set(item.id, { blob: res.blob, format: res.format });
-              }
-            }
-          } finally {
-            isConvertingRef.current = false;
-            setIsConverting(false);
-          }
+      for (const target of targets) {
+        const latest = stickersRef.current.find((s) => s.id === target.id);
+        if (!latest) {
+          continue;
         }
 
-        for (const target of targets) {
-          const latest = stickersRef.current.find((s) => s.id === target.id);
-          if (!latest) {
-            continue;
-          }
-
-          if (latest.format === 'tgs') {
-            try {
-              const rawBlob = await ensureRawBlob(latest);
-              entries.push({ filename: `${latest.name}.tgs`, blob: rawBlob });
-            } catch {
-              // Skip unreadable TGS items without blocking the remaining archive.
-            }
-          } else {
-            const fresh = freshOutputs.get(latest.id);
-            if (fresh) {
-              entries.push({
-                filename: `${latest.name}.${fresh.format}`,
-                blob: fresh.blob,
-              });
-            } else if (latest.outputBlob && latest.outputFormat) {
-              entries.push({
-                filename: `${latest.name}.${latest.outputFormat}`,
-                blob: latest.outputBlob,
-              });
-            }
-          }
-        }
-      } else {
-        for (const target of targets) {
-          const latest = stickersRef.current.find((s) => s.id === target.id);
-          if (!latest) {
-            continue;
-          }
+        if (latest.format === 'tgs') {
           try {
             const rawBlob = await ensureRawBlob(latest);
-            entries.push({ filename: `${latest.name}.${latest.format}`, blob: rawBlob });
+            entries.push({ filename: `${latest.name}.tgs`, blob: rawBlob });
           } catch {
-            // Skip failed items without blocking the remaining archive.
+            // Skip unreadable TGS items without blocking remaining downloads.
+          }
+        } else {
+          const fresh = freshOutputs.get(latest.id);
+          if (fresh) {
+            entries.push({
+              filename: `${latest.name}.${fresh.format}`,
+              blob: fresh.blob,
+            });
+          } else if (latest.outputBlob && latest.outputFormat) {
+            entries.push({
+              filename: `${latest.name}.${latest.outputFormat}`,
+              blob: latest.outputBlob,
+            });
           }
         }
       }
 
       if (entries.length === 0) {
-        toast.error('没有可导出的贴纸');
+        toast.error('没有可下载的贴纸');
         return;
       }
 
-      const uniqueSourceIds = new Set(targets.map((t) => t.sourceId));
-      const modeSuffix = config.exportMode === 'convert' ? config.targetFormat : 'original';
-      let zipBaseName = `stickers_${entries.length}_${modeSuffix}`;
-      if (uniqueSourceIds.size === 1) {
-        const onlySourceId = Array.from(uniqueSourceIds)[0];
-        const source = sourcesRef.current.find((s) => s.id === onlySourceId);
-        if (source) {
-          zipBaseName = `${source.packName || source.title}_${modeSuffix}`;
+      if (entries.length === 1) {
+        triggerBlobDownload(entries[0].blob, entries[0].filename);
+      } else {
+        await exportStickersZip(
+          entries,
+          buildZipFilename(targets, entries.length, config.targetFormat),
+        );
+      }
+      toast.success('已开始下载');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '下载失败');
+    } finally {
+      isDownloadingRef.current = false;
+      setIsDownloading(false);
+    }
+  }, [buildZipFilename, convertOneSticker, ensureRawBlob]);
+
+  const downloadOriginal = useCallback(async () => {
+    if (isDownloadingRef.current || isConvertingRef.current) {
+      return;
+    }
+
+    const targets = stickersRef.current.filter((s) => selectedIdsRef.current.has(s.id));
+    if (targets.length === 0) {
+      toast.info('请先选择贴纸');
+      return;
+    }
+
+    isDownloadingRef.current = true;
+    setIsDownloading(true);
+
+    try {
+      const entries: Array<{ filename: string; blob: Blob }> = [];
+      for (const target of targets) {
+        const latest = stickersRef.current.find((s) => s.id === target.id);
+        if (!latest) {
+          continue;
+        }
+        try {
+          const rawBlob = await ensureRawBlob(latest);
+          entries.push({ filename: `${latest.name}.${latest.format}`, blob: rawBlob });
+        } catch {
+          // Skip failed items without blocking remaining downloads.
         }
       }
 
-      await exportStickersZip(entries, `${zipBaseName}.zip`);
-      toast.success('已导出 ZIP');
+      if (entries.length === 0) {
+        toast.error('没有可下载的贴纸');
+        return;
+      }
+
+      if (entries.length === 1) {
+        triggerBlobDownload(entries[0].blob, entries[0].filename);
+      } else {
+        await exportStickersZip(entries, buildZipFilename(targets, entries.length, 'original'));
+      }
+      toast.success('已开始下载');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '导出 ZIP 失败');
+      toast.error(err instanceof Error ? err.message : '下载失败');
     } finally {
-      isExportingZipRef.current = false;
-      setIsExportingZip(false);
+      isDownloadingRef.current = false;
+      setIsDownloading(false);
     }
-  }, [convertOneSticker, ensureRawBlob]);
+  }, [buildZipFilename, ensureRawBlob]);
 
   const selectedStickers = useMemo(
     () => stickers.filter((s) => selectedIds.has(s.id)),
@@ -1082,10 +1159,11 @@ export function useStickerStudio(): StickerStudioState {
     ffmpegState,
     ffmpegMode,
     isConverting,
+    isDownloading,
     convertSelected,
     convertSingle,
     downloadSingle,
-    exportZip,
-    isExportingZip,
+    downloadConverted,
+    downloadOriginal,
   };
 }

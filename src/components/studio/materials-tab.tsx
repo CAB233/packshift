@@ -2,6 +2,7 @@ import {
   ArrowRightIcon,
   CheckSquareIcon,
   DownloadIcon,
+  FileDownIcon,
   Grid2x2Icon,
   MoonIcon,
   SparklesIcon,
@@ -21,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { DownloadKind } from '@/hooks/use-sticker-studio';
 import { cn } from '@/lib/utils';
 import { formatBytes, type PreviewBg, type StickerItem, type StickerSource } from '@/types/sticker';
 
@@ -41,7 +43,7 @@ export interface MaterialsTabProps {
   onSelectAll: () => void;
   onDeselectAll: () => void;
   onSelectBySource: (sourceId: string, selected: boolean) => void;
-  onDownloadSingle: (id: string) => void;
+  onDownloadSingle: (id: string, kind?: DownloadKind) => void;
   onZoomSticker: (id: string) => void;
   onRequireToken: () => void;
   onGoExport: () => void;
@@ -240,6 +242,7 @@ export function MaterialsTab({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {visibleStickers.map((sticker) => {
             const isSelected = selectedIds.has(sticker.id);
+            const hasConvertedOutput = Boolean(sticker.outputBlob);
             return (
               <Card
                 key={sticker.id}
@@ -291,18 +294,35 @@ export function MaterialsTab({
                         </TooltipTrigger>
                         <TooltipContent>预览</TooltipContent>
                       </Tooltip>
+
+                      {hasConvertedOutput && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="secondary"
+                              size="icon-sm"
+                              onClick={() => onDownloadSingle(sticker.id, 'converted')}
+                              aria-label="下载转换后"
+                            >
+                              <DownloadIcon />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>下载转换后</TooltipContent>
+                        </Tooltip>
+                      )}
+
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
                             variant="secondary"
                             size="icon-sm"
-                            onClick={() => onDownloadSingle(sticker.id)}
-                            aria-label="下载"
+                            onClick={() => onDownloadSingle(sticker.id, 'original')}
+                            aria-label="下载原文件"
                           >
-                            <DownloadIcon />
+                            {hasConvertedOutput ? <FileDownIcon /> : <DownloadIcon />}
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>下载</TooltipContent>
+                        <TooltipContent>下载原文件</TooltipContent>
                       </Tooltip>
                     </div>
                   </div>

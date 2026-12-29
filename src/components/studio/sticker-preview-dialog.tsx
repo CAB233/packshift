@@ -1,4 +1,4 @@
-import { DownloadIcon } from 'lucide-react';
+import { DownloadIcon, FileDownIcon } from 'lucide-react';
 import { useState } from 'react';
 import { StickerMedia, getPreviewBgClass } from '@/components/studio/sticker-media';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import type { DownloadKind } from '@/hooks/use-sticker-studio';
 import { cn } from '@/lib/utils';
 import { formatBytes, type PreviewBg, type StickerItem } from '@/types/sticker';
 
@@ -19,7 +20,7 @@ export interface StickerPreviewDialogProps {
   sticker: StickerItem | null;
   previewBg: PreviewBg;
   onClose: () => void;
-  onDownload: (id: string) => void;
+  onDownload: (id: string, kind?: DownloadKind) => void;
 }
 
 export function StickerPreviewDialog({
@@ -34,6 +35,7 @@ export function StickerPreviewDialog({
   } | null>(null);
 
   const hasOutput = Boolean(sticker?.outputPreviewUrl);
+  const hasConvertedBlob = Boolean(sticker?.outputBlob);
   const viewMode: 'original' | 'output' =
     sticker && overrideMode?.stickerId === sticker.id
       ? overrideMode.mode
@@ -105,10 +107,27 @@ export function StickerPreviewDialog({
         )}
         {sticker && (
           <DialogFooter>
-            <Button size="sm" onClick={() => onDownload(sticker.id)}>
-              <DownloadIcon data-icon="inline-start" />
-              下载
-            </Button>
+            {hasConvertedBlob ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onDownload(sticker.id, 'original')}
+                >
+                  <FileDownIcon data-icon="inline-start" />
+                  下载原文件
+                </Button>
+                <Button size="sm" onClick={() => onDownload(sticker.id, 'converted')}>
+                  <DownloadIcon data-icon="inline-start" />
+                  下载转换后
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" onClick={() => onDownload(sticker.id, 'original')}>
+                <DownloadIcon data-icon="inline-start" />
+                下载原文件
+              </Button>
+            )}
           </DialogFooter>
         )}
       </DialogContent>

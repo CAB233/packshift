@@ -114,8 +114,8 @@ function StickerStudioShell() {
             onSelectAll={studio.selectAll}
             onDeselectAll={studio.deselectAll}
             onSelectBySource={studio.selectBySource}
-            onDownloadSingle={(id) => {
-              void studio.downloadSingle(id);
+            onDownloadSingle={(id, kind) => {
+              void studio.downloadSingle(id, kind);
             }}
             onZoomSticker={setPreviewStickerId}
             onRequireToken={() => setTokenDialogOpen(true)}
@@ -131,21 +131,17 @@ function StickerStudioShell() {
             ffmpegState={studio.ffmpegState}
             ffmpegMode={studio.ffmpegMode}
             isConverting={studio.isConverting}
-            isExportingZip={studio.isExportingZip}
+            isDownloading={studio.isDownloading}
             onApplyPreset={studio.applyPreset}
             onUpdateConfig={studio.updateConvertConfig}
-            onConvertSelected={() => {
-              void studio.convertSelected();
-            }}
             onConvertSingle={(id) => {
               void studio.convertSingle(id);
             }}
-            onDownloadSingle={(id) => {
-              void studio.downloadSingle(id);
+            onDownloadSingle={(id, kind) => {
+              void studio.downloadSingle(id, kind);
             }}
-            onExportZip={() => {
-              void studio.exportZip();
-            }}
+            onDownloadConverted={studio.downloadConverted}
+            onDownloadOriginal={studio.downloadOriginal}
             onZoomSticker={setPreviewStickerId}
             onGoSelect={() => setActiveTab('materials')}
           />
@@ -165,8 +161,8 @@ function StickerStudioShell() {
         sticker={previewSticker}
         previewBg={studio.previewBg}
         onClose={() => setPreviewStickerId(null)}
-        onDownload={(id) => {
-          void studio.downloadSingle(id);
+        onDownload={(id, kind) => {
+          void studio.downloadSingle(id, kind);
         }}
       />
     </Tabs>
