@@ -1,6 +1,6 @@
 # PackShift
 
-Telegram 贴纸包下载与转换工具，基于浏览器端 `ffmpeg.wasm` 。
+Telegram 贴纸包下载与转换工具，基于浏览器端 `ffmpeg.wasm`。
 
 ## 本地开发
 
@@ -9,6 +9,9 @@ Telegram 贴纸包下载与转换工具，基于浏览器端 `ffmpeg.wasm` 。
 ```bash
 # 安装依赖
 nub install
+
+# 复制 Cloudflare 配置文件（按需修改 Worker 名称、域名等配置）
+cp cloudflare.config.ts.example cloudflare.config.ts
 
 # 启动本地开发服务器
 nub run dev
@@ -20,6 +23,8 @@ nub run build
 ```
 
 ## 部署到 Cloudflare Workers
+
+部署前请先从 `cloudflare.config.ts.example` 复制并按需配置 `cloudflare.config.ts`
 
 ```bash
 # 登录 Cloudflare（CI 环境可改为设置 CLOUDFLARE_API_TOKEN）
