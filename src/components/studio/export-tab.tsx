@@ -107,9 +107,8 @@ export function ExportTab({
     );
   }
 
-  const isOriginalPreset = convertConfig.preset === 'original';
-  const isConvertMode = !isOriginalPreset;
   const activePresetSpec = PRESET_SPECS[convertConfig.preset];
+  const hasSizeLimit = convertConfig.sizeLimitBytes !== null;
 
   const isRunningConverted = activeAction === 'converted' && (isConverting || isDownloading);
   const isRunningOriginal = activeAction === 'original' && isDownloading;
@@ -131,24 +130,6 @@ export function ExportTab({
       setActiveAction(null);
     }
   };
-
-  const convertDownloadButton = (
-    <Button
-      variant={isOriginalPreset ? 'outline' : 'default'}
-      size="sm"
-      onClick={() => {
-        void handleDownloadConverted();
-      }}
-      disabled={isOriginalPreset || isConverting || isDownloading}
-    >
-      {isRunningConverted ? (
-        <Spinner data-icon="inline-start" />
-      ) : (
-        <SparklesIcon data-icon="inline-start" />
-      )}
-      转换后下载
-    </Button>
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -182,7 +163,7 @@ export function ExportTab({
               ))}
             </ToggleGroup>
 
-            {isConvertMode && (
+            {hasSizeLimit && convertConfig.sizeLimitBytes !== null && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-2">
@@ -198,118 +179,118 @@ export function ExportTab({
                     </Field>
                   </div>
                 </TooltipTrigger>
-                <TooltipContent>超限时自动降帧缩尺寸</TooltipContent>
+                <TooltipContent>
+                  超 {formatBytes(convertConfig.sizeLimitBytes)} 时自动降帧缩尺寸
+                </TooltipContent>
               </Tooltip>
             )}
           </div>
 
           <p className="text-xs text-muted-foreground">{activePresetSpec.focus}</p>
 
-          {isConvertMode && (
-            <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  <SlidersHorizontalIcon data-icon="inline-start" />
-                  高级参数
-                  <ChevronDownIcon
-                    data-icon="inline-end"
-                    className={cn('transition-transform', advancedOpen && 'rotate-180')}
-                  />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-4 pt-3">
-                <Separator />
-                <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor={formatId}>格式</FieldLabel>
-                    <Select
-                      value={convertConfig.targetFormat}
-                      onValueChange={(val) =>
-                        onUpdateConfig({
-                          targetFormat: val as TargetFormat,
-                          preset: 'custom',
-                        })
+          <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="sm">
+                <SlidersHorizontalIcon data-icon="inline-start" />
+                高级参数
+                <ChevronDownIcon
+                  data-icon="inline-end"
+                  className={cn('transition-transform', advancedOpen && 'rotate-180')}
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="flex flex-col gap-4 pt-3">
+              <Separator />
+              <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor={formatId}>格式</FieldLabel>
+                  <Select
+                    value={convertConfig.targetFormat}
+                    onValueChange={(val) =>
+                      onUpdateConfig({
+                        targetFormat: val as TargetFormat,
+                        preset: 'custom',
+                      })
+                    }
+                  >
+                    <SelectTrigger id={formatId} size="sm" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="gif">GIF</SelectItem>
+                        <SelectItem value="png">PNG</SelectItem>
+                        <SelectItem value="webp">WebP</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor={sizeId}>尺寸</FieldLabel>
+                    <Badge variant="secondary" className="tabular-nums">
+                      {convertConfig.maxSizePx === null ? '原尺寸' : `${convertConfig.maxSizePx}px`}
+                    </Badge>
+                  </div>
+                  <Slider
+                    id={sizeId}
+                    min={128}
+                    max={512}
+                    step={8}
+                    value={[convertConfig.maxSizePx ?? 512]}
+                    onValueChange={([value]) => {
+                      if (value !== undefined) {
+                        onUpdateConfig({ maxSizePx: value, preset: 'custom' });
                       }
-                    >
-                      <SelectTrigger id={formatId} size="sm" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="gif">GIF</SelectItem>
-                          <SelectItem value="png">PNG</SelectItem>
-                          <SelectItem value="webp">WebP</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                    }}
+                  />
+                </Field>
 
-                  <Field>
-                    <div className="flex items-center justify-between gap-2">
-                      <FieldLabel htmlFor={sizeId}>尺寸</FieldLabel>
-                      <Badge variant="secondary" className="tabular-nums">
-                        {convertConfig.maxSizePx}px
-                      </Badge>
-                    </div>
-                    <Slider
-                      id={sizeId}
-                      min={128}
-                      max={512}
-                      step={8}
-                      value={[convertConfig.maxSizePx]}
-                      onValueChange={([value]) => {
-                        if (value !== undefined) {
-                          onUpdateConfig({ maxSizePx: value, preset: 'custom' });
-                        }
-                      }}
-                    />
-                  </Field>
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor={fpsId}>帧率</FieldLabel>
+                    <Badge variant="secondary" className="tabular-nums">
+                      {convertConfig.fps === null ? '原帧率' : `${convertConfig.fps}fps`}
+                    </Badge>
+                  </div>
+                  <Slider
+                    id={fpsId}
+                    min={8}
+                    max={30}
+                    step={1}
+                    value={[convertConfig.fps ?? 30]}
+                    onValueChange={([value]) => {
+                      if (value !== undefined) {
+                        onUpdateConfig({ fps: value, preset: 'custom' });
+                      }
+                    }}
+                  />
+                </Field>
 
-                  <Field>
-                    <div className="flex items-center justify-between gap-2">
-                      <FieldLabel htmlFor={fpsId}>帧率</FieldLabel>
-                      <Badge variant="secondary" className="tabular-nums">
-                        {convertConfig.fps}fps
-                      </Badge>
-                    </div>
-                    <Slider
-                      id={fpsId}
-                      min={8}
-                      max={30}
-                      step={1}
-                      value={[convertConfig.fps]}
-                      onValueChange={([value]) => {
-                        if (value !== undefined) {
-                          onUpdateConfig({ fps: value, preset: 'custom' });
-                        }
-                      }}
-                    />
-                  </Field>
-
-                  <Field>
-                    <div className="flex items-center justify-between gap-2">
-                      <FieldLabel htmlFor={alphaId}>透明阈值</FieldLabel>
-                      <Badge variant="secondary" className="tabular-nums">
-                        {convertConfig.alphaThreshold}
-                      </Badge>
-                    </div>
-                    <Slider
-                      id={alphaId}
-                      min={1}
-                      max={255}
-                      step={1}
-                      value={[convertConfig.alphaThreshold]}
-                      onValueChange={([value]) => {
-                        if (value !== undefined) {
-                          onUpdateConfig({ alphaThreshold: value, preset: 'custom' });
-                        }
-                      }}
-                    />
-                  </Field>
-                </FieldGroup>
-              </CollapsibleContent>
-            </Collapsible>
-          )}
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor={alphaId}>透明阈值</FieldLabel>
+                    <Badge variant="secondary" className="tabular-nums">
+                      {convertConfig.alphaThreshold}
+                    </Badge>
+                  </div>
+                  <Slider
+                    id={alphaId}
+                    min={1}
+                    max={255}
+                    step={1}
+                    value={[convertConfig.alphaThreshold]}
+                    onValueChange={([value]) => {
+                      if (value !== undefined) {
+                        onUpdateConfig({ alphaThreshold: value, preset: 'custom' });
+                      }
+                    }}
+                  />
+                </Field>
+              </FieldGroup>
+            </CollapsibleContent>
+          </Collapsible>
         </CardContent>
       </Card>
 
@@ -338,24 +319,29 @@ export function ExportTab({
           </div>
 
           <div className="flex items-center gap-2">
-            {isOriginalPreset ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex">{convertDownloadButton}</span>
-                </TooltipTrigger>
-                <TooltipContent>选择微信/QQ/自定义后可用</TooltipContent>
-              </Tooltip>
-            ) : (
-              convertDownloadButton
-            )}
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => {
+                void handleDownloadConverted();
+              }}
+              disabled={isConverting || isDownloading}
+            >
+              {isRunningConverted ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <SparklesIcon data-icon="inline-start" />
+              )}
+              转换后下载
+            </Button>
 
             <Button
-              variant={isOriginalPreset ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={() => {
                 void handleDownloadOriginal();
               }}
-              disabled={isDownloading}
+              disabled={isConverting || isDownloading}
             >
               {isRunningOriginal ? (
                 <Spinner data-icon="inline-start" />
@@ -372,8 +358,7 @@ export function ExportTab({
             {selectedStickers.map((sticker) => {
               const isItemConverting = sticker.status === 'converting';
               const hasConvertedOutput = Boolean(sticker.outputBlob);
-              const displayFormat =
-                isConvertMode && sticker.outputFormat ? sticker.outputFormat : sticker.format;
+              const displayFormat = sticker.outputFormat ?? sticker.format;
 
               return (
                 <div key={sticker.id} className="flex items-center gap-3 px-5 py-2.5">
@@ -383,7 +368,7 @@ export function ExportTab({
                     aria-label={`预览 ${sticker.name}`}
                     className="bg-checkerboard flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <StickerMedia sticker={sticker} preferOutput={isConvertMode} compact />
+                    <StickerMedia sticker={sticker} preferOutput compact />
                   </button>
 
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -400,10 +385,7 @@ export function ExportTab({
                           {sticker.autoCompressedNote}
                         </Badge>
                       )}
-                      {isConvertMode && sticker.skipReason && (
-                        <Badge variant="outline">{sticker.skipReason}</Badge>
-                      )}
-                      {!isConvertMode && <Badge variant="outline">原样</Badge>}
+                      {sticker.skipReason && <Badge variant="outline">{sticker.skipReason}</Badge>}
                       {sticker.status === 'error' && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -419,7 +401,7 @@ export function ExportTab({
                     ) : (
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                         <span>{formatBytes(sticker.originalSizeBytes)}</span>
-                        {isConvertMode && sticker.outputSizeBytes != null && (
+                        {sticker.outputSizeBytes != null && (
                           <>
                             <span>→</span>
                             <span className="font-medium text-foreground">
@@ -432,7 +414,7 @@ export function ExportTab({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
-                    {isConvertMode && sticker.format !== 'tgs' && (
+                    {sticker.format !== 'tgs' && (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button

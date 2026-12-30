@@ -88,7 +88,6 @@ function removeStoredToken(): void {
 function buildConfigFromPreset(preset: PresetId): ConvertConfig {
   const spec = PRESET_SPECS[preset];
   return {
-    exportMode: preset === 'original' ? 'original' : 'convert',
     preset: spec.id,
     autoCompress: spec.autoCompress,
     targetFormat: spec.targetFormat,
@@ -102,8 +101,8 @@ function buildConfigFromPreset(preset: PresetId): ConvertConfig {
 function getConfigSignature(config: ConvertConfig): string {
   return [
     config.targetFormat,
-    config.maxSizePx,
-    config.fps,
+    config.maxSizePx ?? 'orig',
+    config.fps ?? 'orig',
     config.alphaThreshold,
     config.autoCompress ? '1' : '0',
     config.sizeLimitBytes ?? 'none',
@@ -364,15 +363,11 @@ export function useStickerStudio(): StickerStudioState {
       const nextPreset =
         patch.preset ??
         (isEditingConvertParam && prev.preset === 'original' ? 'custom' : prev.preset);
-      const nextExportMode =
-        patch.exportMode ??
-        (isEditingConvertParam || nextPreset !== 'original' ? 'convert' : 'original');
 
       return {
         ...prev,
         ...patch,
         preset: nextPreset,
-        exportMode: nextExportMode,
       };
     });
   }, []);
@@ -930,15 +925,10 @@ export function useStickerStudio(): StickerStudioState {
         return;
       }
 
-      const config = convertConfigRef.current;
       const shouldUseConverted =
-        kind === 'converted'
+        kind === 'converted' || kind === 'auto'
           ? sticker.format !== 'tgs' && Boolean(sticker.outputBlob && sticker.outputFormat)
-          : kind === 'auto'
-            ? config.preset !== 'original' &&
-              sticker.format !== 'tgs' &&
-              Boolean(sticker.outputBlob && sticker.outputFormat)
-            : false;
+          : false;
 
       if (shouldUseConverted && sticker.outputBlob && sticker.outputFormat) {
         triggerBlobDownload(sticker.outputBlob, `${sticker.name}.${sticker.outputFormat}`);
@@ -969,11 +959,6 @@ export function useStickerStudio(): StickerStudioState {
     }
 
     const config = convertConfigRef.current;
-    if (config.preset === 'original') {
-      toast.info('请先选择转换预设');
-      return;
-    }
-
     const configSig = getConfigSignature(config);
     isDownloadingRef.current = true;
     setIsDownloading(true);

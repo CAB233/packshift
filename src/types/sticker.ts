@@ -2,8 +2,6 @@ export type StickerFormat = 'webm' | 'webp' | 'tgs';
 
 export type SourceType = 'telegram' | 'local';
 
-export type ExportMode = 'convert' | 'original';
-
 export type PresetId = 'original' | 'wechat' | 'qq' | 'custom';
 
 export type TargetFormat = 'gif' | 'png' | 'webp';
@@ -48,12 +46,11 @@ export interface StickerItem {
 }
 
 export interface ConvertConfig {
-  exportMode: ExportMode;
   preset: PresetId;
   autoCompress: boolean;
   targetFormat: TargetFormat;
-  maxSizePx: number;
-  fps: number;
+  maxSizePx: number | null;
+  fps: number | null;
   alphaThreshold: number;
   sizeLimitBytes: number | null;
 }
@@ -63,8 +60,8 @@ export interface PresetSpec {
   label: string;
   focus: string;
   targetFormat: TargetFormat;
-  maxSizePx: number;
-  fps: number;
+  maxSizePx: number | null;
+  fps: number | null;
   alphaThreshold: number;
   autoCompress: boolean;
   sizeLimitBytes: number | null;
@@ -74,10 +71,10 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
   original: {
     id: 'original',
     label: '原样',
-    focus: '保留原始格式与画质',
+    focus: '保持原尺寸与帧率转换 · 不做压缩裁剪',
     targetFormat: 'gif',
-    maxSizePx: 240,
-    fps: 15,
+    maxSizePx: null,
+    fps: null,
     alphaThreshold: 128,
     autoCompress: false,
     sizeLimitBytes: null,

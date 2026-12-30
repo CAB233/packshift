@@ -175,6 +175,10 @@ function clampFps(fps: number): number {
   return Math.max(1, Math.min(60, Math.round(fps || 15)));
 }
 
+function buildScaleExpr(size: number): string {
+  return `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
+}
+
 function clampAlphaThreshold(alphaThreshold: number): number {
   return Math.max(1, Math.min(255, Math.round(alphaThreshold || 128)));
 }
@@ -268,15 +272,32 @@ async function convertStaticWebpViaCanvas(
 ): Promise<ConvertResult> {
   callbacks?.onProgress?.(10);
 
-  const bitmap = await createImageBitmap(blob);
-  const baseMaxSize = clampSize(config.maxSizePx);
+  const baseMaxSize = config.maxSizePx === null ? null : clampSize(config.maxSizePx);
   const mimeType = getMimeType(config.targetFormat);
 
+  // Preserve original WebP bytes without lossy re-encoding when no resize or size-limit compression is requested.
+  if (
+    config.targetFormat === 'webp' &&
+    baseMaxSize === null &&
+    (!config.autoCompress || !config.sizeLimitBytes || blob.size <= config.sizeLimitBytes)
+  ) {
+    callbacks?.onProgress?.(100);
+    const preservedBlob =
+      blob.type === 'image/webp' ? blob : new Blob([blob], { type: 'image/webp' });
+    return {
+      blob: preservedBlob,
+      format: 'webp',
+    };
+  }
+
+  const bitmap = await createImageBitmap(blob);
+
   const renderAtSize = async (
-    targetMax: number,
+    targetMax: number | null,
     quality?: number,
   ): Promise<{ blob: Blob; maxEdge: number }> => {
-    const scale = Math.min(1, targetMax / bitmap.width, targetMax / bitmap.height);
+    const scale =
+      targetMax === null ? 1 : Math.min(1, targetMax / bitmap.width, targetMax / bitmap.height);
     const targetW = Math.max(1, Math.round(bitmap.width * scale));
     const targetH = Math.max(1, Math.round(bitmap.height * scale));
 
@@ -299,26 +320,28 @@ async function convertStaticWebpViaCanvas(
   };
 
   try {
-    const initialQuality = config.targetFormat === 'webp' ? 0.85 : undefined;
+    const initialQuality =
+      config.targetFormat === 'webp' ? (config.autoCompress ? 0.85 : 0.92) : undefined;
     let best = await renderAtSize(baseMaxSize, initialQuality);
     let autoCompressedNote: string | undefined;
 
     callbacks?.onProgress?.(60);
 
     if (config.autoCompress && config.sizeLimitBytes && best.blob.size > config.sizeLimitBytes) {
+      const compressBaseSize = baseMaxSize ?? Math.max(bitmap.width, bitmap.height);
       const steps =
         config.targetFormat === 'webp'
           ? [
-              { size: scaleDownSize(baseMaxSize, 0.85), quality: 0.72 },
-              { size: scaleDownSize(baseMaxSize, 0.72), quality: 0.58 },
-              { size: scaleDownSize(baseMaxSize, 0.6), quality: 0.45 },
-              { size: Math.min(baseMaxSize, 128), quality: 0.36 },
+              { size: scaleDownSize(compressBaseSize, 0.85), quality: 0.72 },
+              { size: scaleDownSize(compressBaseSize, 0.72), quality: 0.58 },
+              { size: scaleDownSize(compressBaseSize, 0.6), quality: 0.45 },
+              { size: Math.min(compressBaseSize, 128), quality: 0.36 },
             ]
           : [
-              { size: scaleDownSize(baseMaxSize, 0.85), quality: undefined },
-              { size: scaleDownSize(baseMaxSize, 0.72), quality: undefined },
-              { size: scaleDownSize(baseMaxSize, 0.6), quality: undefined },
-              { size: Math.min(baseMaxSize, 128), quality: undefined },
+              { size: scaleDownSize(compressBaseSize, 0.85), quality: undefined },
+              { size: scaleDownSize(compressBaseSize, 0.72), quality: undefined },
+              { size: scaleDownSize(compressBaseSize, 0.6), quality: undefined },
+              { size: Math.min(compressBaseSize, 128), quality: undefined },
             ];
 
       for (const step of steps) {
@@ -381,86 +404,58 @@ async function runGifTwoPass(
   inputName: string,
   paletteName: string,
   outputName: string,
-  params: { size: number; fps: number; colors: number; alphaThreshold: number },
+  params: { size: number | null; fps: number | null; colors: number; alphaThreshold: number },
   progressStart: number,
   progressEnd: number,
   onProgress?: (pct: number) => void,
 ): Promise<Blob> {
   const { size, fps, colors, alphaThreshold } = params;
   const mid = Math.round(progressStart + (progressEnd - progressStart) * 0.45);
-  const scaleExpr = `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
-
-  if (sourceFormat === 'webm') {
-    await execFfmpeg(
-      ffmpeg,
-      [
-        '-c:v',
-        'libvpx-vp9',
-        '-i',
-        inputName,
-        '-vf',
-        `fps=${fps},${scaleExpr},palettegen=stats_mode=diff:reserve_transparent=1:max_colors=${colors}`,
-        '-y',
-        paletteName,
-      ],
-      progressStart,
-      mid,
-      onProgress,
-    );
-
-    await execFfmpeg(
-      ffmpeg,
-      [
-        '-c:v',
-        'libvpx-vp9',
-        '-i',
-        inputName,
-        '-i',
-        paletteName,
-        '-filter_complex',
-        `fps=${fps},${scaleExpr}[x];[x][1:v]paletteuse=alpha_threshold=${alphaThreshold}:dither=bayer:bayer_scale=3`,
-        '-loop',
-        '0',
-        '-y',
-        outputName,
-      ],
-      mid,
-      progressEnd,
-      onProgress,
-    );
-  } else {
-    await execFfmpeg(
-      ffmpeg,
-      [
-        '-i',
-        inputName,
-        '-vf',
-        `${scaleExpr},palettegen=stats_mode=full:reserve_transparent=1:max_colors=${colors}`,
-        '-y',
-        paletteName,
-      ],
-      progressStart,
-      mid,
-      onProgress,
-    );
-
-    await execFfmpeg(
-      ffmpeg,
-      [
-        '-i',
-        inputName,
-        '-i',
-        paletteName,
-        '-filter_complex',
-        `${scaleExpr}[x];[x][1:v]paletteuse=alpha_threshold=${alphaThreshold}:dither=bayer:bayer_scale=3`,
-        '-y',
-        outputName,
-      ],
-      mid,
-      progressEnd,
-      onProgress,
-    );
+  const preFilters: string[] = [];
+  if (sourceFormat === 'webm' && fps !== null) {
+    preFilters.push(`fps=${fps}`);
   }
+  if (size !== null) {
+    preFilters.push(buildScaleExpr(size));
+  }
+
+  const paletteFilter =
+    sourceFormat === 'webm'
+      ? `palettegen=stats_mode=diff:reserve_transparent=1:max_colors=${colors}`
+      : `palettegen=stats_mode=full:reserve_transparent=1:max_colors=${colors}`;
+  const pass1Vf = [...preFilters, paletteFilter].join(',');
+  const pass2FilterComplex =
+    preFilters.length > 0
+      ? `${preFilters.join(',')}[x];[x][1:v]paletteuse=alpha_threshold=${alphaThreshold}:dither=bayer:bayer_scale=3`
+      : `[0:v][1:v]paletteuse=alpha_threshold=${alphaThreshold}:dither=bayer:bayer_scale=3`;
+
+  const inputArgs =
+    sourceFormat === 'webm' ? ['-c:v', 'libvpx-vp9', '-i', inputName] : ['-i', inputName];
+
+  await execFfmpeg(
+    ffmpeg,
+    [...inputArgs, '-vf', pass1Vf, '-y', paletteName],
+    progressStart,
+    mid,
+    onProgress,
+  );
+
+  await execFfmpeg(
+    ffmpeg,
+    [
+      ...inputArgs,
+      '-i',
+      paletteName,
+      '-filter_complex',
+      pass2FilterComplex,
+      ...(sourceFormat === 'webm' ? ['-loop', '0'] : []),
+      '-y',
+      outputName,
+    ],
+    mid,
+    progressEnd,
+    onProgress,
+  );
 
   const data = await ffmpeg.readFile(outputName);
   return fileDataToBlob(data, 'image/gif');
@@ -490,8 +485,8 @@ export async function convertStickerBlob(
     const outputName = `out_${jobId}.${config.targetFormat}`;
     const tempFiles = new Set<string>([inputName, paletteName, outputName]);
 
-    const baseSize = clampSize(config.maxSizePx);
-    const baseFps = clampFps(config.fps);
+    const baseSize = config.maxSizePx === null ? null : clampSize(config.maxSizePx);
+    const baseFps = config.fps === null ? null : clampFps(config.fps);
     const alphaThreshold = clampAlphaThreshold(config.alphaThreshold);
 
     try {
@@ -517,7 +512,7 @@ export async function convertStickerBlob(
         let autoCompressedNote: string | undefined;
 
         if (config.autoCompress && config.sizeLimitBytes && bestBlob.size > config.sizeLimitBytes) {
-          const steps = buildGifCompressionSteps(baseSize, baseFps);
+          const steps = buildGifCompressionSteps(baseSize ?? 512, baseFps ?? 30);
           const slice = Math.floor((98 - firstPassEnd) / steps.length);
 
           for (let i = 0; i < steps.length; i++) {
@@ -564,55 +559,69 @@ export async function convertStickerBlob(
 
       if (config.targetFormat === 'webp') {
         const encodeWebp = async (
-          size: number,
-          fps: number,
+          size: number | null,
+          fps: number | null,
           quality: number,
           start: number,
           end: number,
         ): Promise<Blob> => {
-          const scaleExpr = `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
-          await execFfmpeg(
-            ffmpeg,
-            [
-              '-c:v',
-              'libvpx-vp9',
-              '-i',
-              inputName,
-              '-vf',
-              `fps=${fps},${scaleExpr}`,
-              '-c:v',
-              'libwebp',
-              '-lossless',
-              '0',
-              '-compression_level',
-              '4',
-              '-q:v',
-              String(quality),
-              '-loop',
-              '0',
-              '-an',
-              '-y',
-              outputName,
-            ],
-            start,
-            end,
-            callbacks?.onProgress,
+          const filters: string[] = [];
+          if (fps !== null) {
+            filters.push(`fps=${fps}`);
+          }
+          if (size !== null) {
+            filters.push(buildScaleExpr(size));
+          }
+          const args = ['-c:v', 'libvpx-vp9', '-i', inputName];
+          if (filters.length > 0) {
+            args.push('-vf', filters.join(','));
+          }
+          args.push(
+            '-c:v',
+            'libwebp',
+            '-lossless',
+            '0',
+            '-compression_level',
+            '4',
+            '-q:v',
+            String(quality),
+            '-loop',
+            '0',
+            '-an',
+            '-y',
+            outputName,
           );
+          await execFfmpeg(ffmpeg, args, start, end, callbacks?.onProgress);
           const data = await ffmpeg.readFile(outputName);
           return fileDataToBlob(data, 'image/webp');
         };
 
         const hasLimit = Boolean(config.autoCompress && config.sizeLimitBytes);
         const firstPassEnd = hasLimit ? 60 : 98;
-        let bestBlob = await encodeWebp(baseSize, baseFps, 75, 5, firstPassEnd);
+        const initialQuality = config.autoCompress ? 75 : 90;
+        let bestBlob = await encodeWebp(baseSize, baseFps, initialQuality, 5, firstPassEnd);
         let autoCompressedNote: string | undefined;
 
         if (config.autoCompress && config.sizeLimitBytes && bestBlob.size > config.sizeLimitBytes) {
+          const compressBaseSize = baseSize ?? 512;
+          const compressBaseFps = baseFps ?? 30;
           const steps = [
-            { size: scaleDownSize(baseSize, 0.85), fps: scaleDownFps(baseFps, 0.85), q: 60 },
-            { size: scaleDownSize(baseSize, 0.72), fps: scaleDownFps(baseFps, 0.72), q: 48 },
-            { size: scaleDownSize(baseSize, 0.6), fps: scaleDownFps(baseFps, 0.6), q: 38 },
-            { size: Math.min(baseSize, 128), fps: Math.min(baseFps, 8), q: 30 },
+            {
+              size: scaleDownSize(compressBaseSize, 0.85),
+              fps: scaleDownFps(compressBaseFps, 0.85),
+              q: 60,
+            },
+            {
+              size: scaleDownSize(compressBaseSize, 0.72),
+              fps: scaleDownFps(compressBaseFps, 0.72),
+              q: 48,
+            },
+            {
+              size: scaleDownSize(compressBaseSize, 0.6),
+              fps: scaleDownFps(compressBaseFps, 0.6),
+              q: 38,
+            },
+            { size: Math.min(compressBaseSize, 128), fps: Math.min(compressBaseFps, 8), q: 30 },
           ];
           const slice = Math.floor((98 - firstPassEnd) / steps.length);
 
@@ -640,25 +649,12 @@ export async function convertStickerBlob(
       }
 
       // WebM -> PNG (single transparent frame)
-      const scaleExpr = `scale='min(${baseSize},iw)':'min(${baseSize},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
-      await execFfmpeg(
-        ffmpeg,
-        [
-          '-c:v',
-          'libvpx-vp9',
-          '-i',
-          inputName,
-          '-vf',
-          scaleExpr,
-          '-vframes',
-          '1',
-          '-y',
-          outputName,
-        ],
-        5,
-        98,
-        callbacks?.onProgress,
-      );
+      const pngArgs = ['-c:v', 'libvpx-vp9', '-i', inputName];
+      if (baseSize !== null) {
+        pngArgs.push('-vf', buildScaleExpr(baseSize));
+      }
+      pngArgs.push('-vframes', '1', '-y', outputName);
+      await execFfmpeg(ffmpeg, pngArgs, 5, 98, callbacks?.onProgress);
 
       const data = await ffmpeg.readFile(outputName);
       callbacks?.onProgress?.(100);
