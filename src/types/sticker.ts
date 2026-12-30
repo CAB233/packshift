@@ -71,7 +71,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
   original: {
     id: 'original',
     label: '原样',
-    focus: '保持原尺寸与帧率转换 · 不做压缩裁剪',
+    focus: '按原尺寸和帧率转换，不压缩不裁剪',
     targetFormat: 'gif',
     maxSizePx: null,
     fps: null,
@@ -82,7 +82,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
   wechat: {
     id: 'wechat',
     label: '微信',
-    focus: '240px 透明 GIF · 适配微信收藏限制',
+    focus: '240px 透明 GIF，适配微信表情 1MB 限制',
     targetFormat: 'gif',
     maxSizePx: 240,
     fps: 15,
@@ -93,7 +93,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
   qq: {
     id: 'qq',
     label: 'QQ',
-    focus: '300px 透明 GIF · 更高清更流畅',
+    focus: '300px 透明 GIF，适配 QQ 表情 2MB 限制',
     targetFormat: 'gif',
     maxSizePx: 300,
     fps: 20,
@@ -104,7 +104,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
   custom: {
     id: 'custom',
     label: '自定义',
-    focus: '自由调整格式、尺寸与帧率',
+    focus: '自定义输出格式、尺寸和帧率',
     targetFormat: 'gif',
     maxSizePx: 320,
     fps: 20,

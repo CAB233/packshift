@@ -540,7 +540,7 @@ export async function convertStickerBlob(
             if (candidate.size < bestBlob.size) {
               bestBlob = candidate;
               autoCompressedNote =
-                sourceFormat === 'webm' ? `${step.size}px·${step.fps}fps` : `${step.size}px`;
+                sourceFormat === 'webm' ? `${step.size}px ${step.fps}fps` : `${step.size}px`;
             }
 
             if (bestBlob.size <= config.sizeLimitBytes) {
@@ -632,7 +632,7 @@ export async function convertStickerBlob(
             const candidate = await encodeWebp(step.size, step.fps, step.q, rangeStart, rangeEnd);
             if (candidate.size < bestBlob.size) {
               bestBlob = candidate;
-              autoCompressedNote = `${step.size}px·${step.fps}fps`;
+              autoCompressedNote = `${step.size}px ${step.fps}fps`;
             }
             if (bestBlob.size <= config.sizeLimitBytes) {
               break;
